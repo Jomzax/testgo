@@ -48,3 +48,7 @@ func (s *PatientService) Search(ctx context.Context, input models.PatientSearchI
 	input.HospitalID = staff.HospitalID
 	return s.repo.Search(ctx, input)
 }
+
+func (s *PatientService) SearchByHospital(ctx context.Context, input models.PatientSearchInput) ([]models.Patient, error) {
+	return s.repo.Search(ctx, input)
+}

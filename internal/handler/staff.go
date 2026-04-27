@@ -14,11 +14,79 @@ import (
 )
 
 type StaffHandler struct {
-	svc *service.PatientService
+	svc      *service.PatientService
+	staffSvc *service.StaffService
 }
 
-func NewStaffHandler(svc *service.PatientService) *StaffHandler {
-	return &StaffHandler{svc: svc}
+func NewStaffHandler(svc *service.PatientService, staffSvc *service.StaffService) *StaffHandler {
+	return &StaffHandler{svc: svc, staffSvc: staffSvc}
+}
+
+func (h *StaffHandler) Create(c *gin.Context) {
+	var input models.StaffCreateInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if ferr := validator.Required("username", input.Username); ferr != nil {
+		c.JSON(http.StatusBadRequest, ferr)
+		return
+	}
+	if ferr := validator.Required("password", input.Password); ferr != nil {
+		c.JSON(http.StatusBadRequest, ferr)
+		return
+	}
+	if ferr := validator.MinLength("password", input.Password, 4); ferr != nil {
+		c.JSON(http.StatusBadRequest, ferr)
+		return
+	}
+	if ferr := validator.PositiveID("hospital_id", input.HospitalID); ferr != nil {
+		c.JSON(http.StatusBadRequest, ferr)
+		return
+	}
+
+	staff, err := h.staffSvc.Create(c.Request.Context(), input)
+	if errors.Is(err, service.ErrUsernameTaken) {
+		c.JSON(http.StatusConflict, gin.H{"error": "username already taken in this hospital"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"id": staff.ID, "username": staff.Username, "hospital_id": staff.HospitalID})
+}
+
+func (h *StaffHandler) Login(c *gin.Context) {
+	var input models.StaffLoginInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if ferr := validator.Required("username", input.Username); ferr != nil {
+		c.JSON(http.StatusBadRequest, ferr)
+		return
+	}
+	if ferr := validator.Required("password", input.Password); ferr != nil {
+		c.JSON(http.StatusBadRequest, ferr)
+		return
+	}
+	if ferr := validator.PositiveID("hospital_id", input.HospitalID); ferr != nil {
+		c.JSON(http.StatusBadRequest, ferr)
+		return
+	}
+
+	token, err := h.staffSvc.Login(c.Request.Context(), input)
+	if errors.Is(err, service.ErrInvalidCredentials) {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid username, password, or hospital"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.SetCookie("access_token", token, service.CookieMaxAge, "/", "", false, true)
+	c.JSON(http.StatusOK, gin.H{"message": "login successful"})
 }
 
 func (h *StaffHandler) Search(c *gin.Context) {
@@ -27,7 +95,6 @@ func (h *StaffHandler) Search(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "staff_id must be integer"})
 		return
 	}
-
 	if ferr := validator.PositiveID("staff_id", staffID); ferr != nil {
 		c.JSON(http.StatusBadRequest, ferr)
 		return

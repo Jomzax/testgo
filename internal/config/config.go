@@ -16,6 +16,7 @@ type Config struct {
 	DBPassword string
 	DBName     string
 	DBSSLMode  string
+	JWTSecret  string
 }
 
 func Load() Config {
@@ -35,6 +36,7 @@ func Load() Config {
 		DBPassword: getenv("DB_PASSWORD", "mysecretpassword"),
 		DBName:     getenv("DB_NAME", "test"),
 		DBSSLMode:  getenv("DB_SSLMODE", "disable"),
+		JWTSecret:  getenv("JWT_SECRET", "change-me-in-production"),
 	}
 }
 

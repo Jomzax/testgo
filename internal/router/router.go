@@ -4,9 +4,16 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"test/internal/handler"
+	"test/internal/middleware"
 )
 
-func New(health *handler.HealthHandler, patient *handler.PatientHandler, staff *handler.StaffHandler) *gin.Engine {
+func New(
+	health *handler.HealthHandler,
+	patient *handler.PatientHandler,
+	staff *handler.StaffHandler,
+	patientSearch *handler.PatientSearchHandler,
+	jwtSecret string,
+) *gin.Engine {
 	r := gin.Default()
 
 	r.GET("/ping", health.Ping)
@@ -24,7 +31,14 @@ func New(health *handler.HealthHandler, patient *handler.PatientHandler, staff *
 
 	s := r.Group("/staff")
 	{
+		s.POST("/create", staff.Create)
+		s.POST("/login", staff.Login)
 		s.GET("/:staff_id/search", staff.Search)
+	}
+
+	auth := r.Group("/patient", middleware.Auth(jwtSecret))
+	{
+		auth.GET("/search", patientSearch.Search)
 	}
 
 	return r

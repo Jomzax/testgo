@@ -22,13 +22,16 @@ func Run() {
 
 	patientRepo := repository.NewPostgresPatientRepo(dbPool)
 	staffRepo := repository.NewPostgresStaffRepo(dbPool)
+
 	patientSvc := service.NewPatientService(patientRepo, staffRepo)
+	staffSvc := service.NewStaffService(staffRepo, cfg.JWTSecret)
 
 	healthHandler := handler.NewHealthHandler(dbPool)
 	patientHandler := handler.NewPatientHandler(patientSvc)
-	staffHandler := handler.NewStaffHandler(patientSvc)
+	staffHandler := handler.NewStaffHandler(patientSvc, staffSvc)
+	patientSearchHandler := handler.NewPatientSearchHandler(patientSvc)
 
-	r := router.New(healthHandler, patientHandler, staffHandler)
+	r := router.New(healthHandler, patientHandler, staffHandler, patientSearchHandler, cfg.JWTSecret)
 
 	addr := ":" + cfg.AppPort
 	log.Printf("listening on %s", addr)
