@@ -18,9 +18,18 @@ services:
       dockerfile: Dockerfile
     container_name: app_api
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DB_HOST: db
+      DB_PORT: ${DB_PORT:-5432}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-mysecretpassword}
+      DB_NAME: ${DB_NAME:-test}
+      DB_SSLMODE: ${DB_SSLMODE:-disable}
+      APP_PORT: ${APP_PORT:-8080}
+      GIN_MODE: ${GIN_MODE:-release}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
     expose:
       - "8080"
     depends_on:
