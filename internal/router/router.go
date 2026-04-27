@@ -12,6 +12,7 @@ func New(
 	patient *handler.PatientHandler,
 	staff *handler.StaffHandler,
 	patientSearch *handler.PatientSearchHandler,
+	hospital *handler.HospitalHandler,
 	jwtSecret string,
 ) *gin.Engine {
 	r := gin.Default()
@@ -34,6 +35,12 @@ func New(
 		s.POST("/create", staff.Create)
 		s.POST("/login", staff.Login)
 		s.GET("/:staff_id/search", staff.Search)
+	}
+
+	h := r.Group("/hospital")
+	{
+		h.POST("", hospital.Create)
+		h.GET("", hospital.List)
 	}
 
 	auth := r.Group("/patient", middleware.Auth(jwtSecret))
