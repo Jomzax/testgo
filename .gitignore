@@ -1,0 +1,40 @@
+# Environment / secrets
+.env
+.env.local
+
+# Build output
+/server
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Go
+vendor/
+go.work
+go.work.sum
+
+# Test / coverage
+*.out
+coverage.html
+
+# air (hot reload)
+tmp/
+build-errors.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Misc
+/.claude/
+
+#โจทย์
+REQUIREMENTS.md
+
