@@ -10,6 +10,7 @@ import (
 	"test/internal/models"
 	"test/internal/repository"
 	"test/internal/service"
+	"test/internal/validator"
 )
 
 type PatientHandler struct {
@@ -22,8 +23,8 @@ func NewPatientHandler(svc *service.PatientService) *PatientHandler {
 
 func (h *PatientHandler) SearchByID(c *gin.Context) {
 	id := c.Param("id")
-	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "id is required"})
+	if ferr := validator.Required("id", id); ferr != nil {
+		c.JSON(http.StatusBadRequest, ferr)
 		return
 	}
 
@@ -36,7 +37,6 @@ func (h *PatientHandler) SearchByID(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-
 	c.JSON(http.StatusOK, p)
 }
 
@@ -46,12 +46,12 @@ func (h *PatientHandler) Create(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if body.PatientHN == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "patient_hn is required"})
+	if ferr := validator.Required("patient_hn", body.PatientHN); ferr != nil {
+		c.JSON(http.StatusBadRequest, ferr)
 		return
 	}
-	if body.NationalID == "" && body.PassportID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "national_id or passport_id is required"})
+	if ferr := validator.RequireAtLeastOne("national_id or passport_id", body.NationalID, body.PassportID); ferr != nil {
+		c.JSON(http.StatusBadRequest, ferr)
 		return
 	}
 
@@ -78,6 +78,10 @@ func (h *PatientHandler) Get(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "id must be integer"})
 		return
 	}
+	if ferr := validator.PositiveID("id", id); ferr != nil {
+		c.JSON(http.StatusBadRequest, ferr)
+		return
+	}
 	p, err := h.svc.Get(c.Request.Context(), id)
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
@@ -94,6 +98,10 @@ func (h *PatientHandler) Update(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "id must be integer"})
+		return
+	}
+	if ferr := validator.PositiveID("id", id); ferr != nil {
+		c.JSON(http.StatusBadRequest, ferr)
 		return
 	}
 	var body models.Patient
@@ -118,6 +126,10 @@ func (h *PatientHandler) Delete(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "id must be integer"})
+		return
+	}
+	if ferr := validator.PositiveID("id", id); ferr != nil {
+		c.JSON(http.StatusBadRequest, ferr)
 		return
 	}
 	err = h.svc.Delete(c.Request.Context(), id)

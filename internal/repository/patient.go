@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -20,6 +21,7 @@ type PatientRepository interface {
 	Get(ctx context.Context, id int) (*models.Patient, error)
 	Update(ctx context.Context, id int, p *models.Patient) (*models.Patient, error)
 	Delete(ctx context.Context, id int) error
+	Search(ctx context.Context, input models.PatientSearchInput) ([]models.Patient, error)
 }
 
 type postgresPatientRepo struct {
@@ -36,7 +38,8 @@ const patientColumns = `
     first_name_en, middle_name_en, last_name_en,
     date_of_birth,
     COALESCE(national_id, ''), COALESCE(passport_id, ''),
-    phone_number, email, COALESCE(gender, '')
+    phone_number, email, COALESCE(gender, ''),
+    COALESCE(hospital_id, 0)
 `
 
 func scanPatient(row pgx.Row) (*models.Patient, error) {
@@ -51,6 +54,7 @@ func scanPatient(row pgx.Row) (*models.Patient, error) {
 		&dob,
 		&p.NationalID, &p.PassportID,
 		&p.PhoneNumber, &p.Email, &p.Gender,
+		&p.HospitalID,
 	)
 	if err != nil {
 		return nil, err
@@ -123,7 +127,7 @@ func (r *postgresPatientRepo) List(ctx context.Context) ([]models.Patient, error
 	}
 	defer rows.Close()
 
-	var out []models.Patient
+	out := []models.Patient{}
 	for rows.Next() {
 		p, err := scanPatient(rows)
 		if err != nil {
@@ -178,6 +182,58 @@ func (r *postgresPatientRepo) Update(ctx context.Context, id int, p *models.Pati
 		return nil, ErrNotFound
 	}
 	return updated, err
+}
+
+func (r *postgresPatientRepo) Search(ctx context.Context, input models.PatientSearchInput) ([]models.Patient, error) {
+	args := []any{input.HospitalID}
+	i := 2
+	where := "WHERE hospital_id = $1"
+
+	add := func(col, val string) {
+		if val != "" {
+			where += fmt.Sprintf(" AND %s ILIKE $%d", col, i)
+			args = append(args, "%"+val+"%")
+			i++
+		}
+	}
+
+	addBoth := func(colTH, colEN, val string) {
+		if val != "" {
+			where += fmt.Sprintf(" AND (%s ILIKE $%d OR %s ILIKE $%d)", colTH, i, colEN, i)
+			args = append(args, "%"+val+"%")
+			i++
+		}
+	}
+
+	add("national_id", input.NationalID)
+	add("passport_id", input.PassportID)
+	addBoth("first_name_th", "first_name_en", input.FirstName)
+	addBoth("middle_name_th", "middle_name_en", input.MiddleName)
+	addBoth("last_name_th", "last_name_en", input.LastName)
+	add("phone_number", input.PhoneNumber)
+	add("email", input.Email)
+
+	if input.DateOfBirth != "" {
+		where += fmt.Sprintf(" AND date_of_birth = $%d", i)
+		args = append(args, input.DateOfBirth)
+		i++
+	}
+
+	rows, err := r.pool.Query(ctx, `SELECT `+patientColumns+` FROM patients `+where+` ORDER BY id;`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []models.Patient{}
+	for rows.Next() {
+		p, err := scanPatient(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *p)
+	}
+	return out, rows.Err()
 }
 
 func (r *postgresPatientRepo) Delete(ctx context.Context, id int) error {

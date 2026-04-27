@@ -6,7 +6,7 @@ import (
 	"test/internal/handler"
 )
 
-func New(health *handler.HealthHandler, patient *handler.PatientHandler) *gin.Engine {
+func New(health *handler.HealthHandler, patient *handler.PatientHandler, staff *handler.StaffHandler) *gin.Engine {
 	r := gin.Default()
 
 	r.GET("/ping", health.Ping)
@@ -20,6 +20,11 @@ func New(health *handler.HealthHandler, patient *handler.PatientHandler) *gin.En
 		p.GET("/:id", patient.Get)
 		p.PUT("/:id", patient.Update)
 		p.DELETE("/:id", patient.Delete)
+	}
+
+	s := r.Group("/staff")
+	{
+		s.GET("/:staff_id/search", staff.Search)
 	}
 
 	return r

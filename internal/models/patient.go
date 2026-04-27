@@ -2,6 +2,7 @@ package models
 
 type Patient struct {
 	ID           int    `json:"id,omitempty"`
+	HospitalID   int    `json:"hospital_id"`
 	PatientHN    string `json:"patient_hn"`
 	FirstNameTH  string `json:"first_name_th"`
 	MiddleNameTH string `json:"middle_name_th"`

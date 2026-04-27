@@ -21,12 +21,14 @@ func Run() {
 	defer dbPool.Close()
 
 	patientRepo := repository.NewPostgresPatientRepo(dbPool)
-	patientSvc := service.NewPatientService(patientRepo)
+	staffRepo := repository.NewPostgresStaffRepo(dbPool)
+	patientSvc := service.NewPatientService(patientRepo, staffRepo)
 
 	healthHandler := handler.NewHealthHandler(dbPool)
 	patientHandler := handler.NewPatientHandler(patientSvc)
+	staffHandler := handler.NewStaffHandler(patientSvc)
 
-	r := router.New(healthHandler, patientHandler)
+	r := router.New(healthHandler, patientHandler, staffHandler)
 
 	addr := ":" + cfg.AppPort
 	log.Printf("listening on %s", addr)
